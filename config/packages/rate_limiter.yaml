@@ -1,0 +1,15 @@
+framework:
+    rate_limiter:
+        # Limiter pour les tentatives de connexion sur /api/login_check
+        # Référencé dans security.yaml sous le nom "limiter.login_throttling"
+        login_throttling:
+            policy: 'sliding_window'
+            limit: 5
+            interval: '15 minutes'
+
+        # Limiter pour les inscriptions (consommé manuellement dans AuthController)
+        # Référencé dans le controller sous le nom "limiter.register_attempt"
+        register_attempt:
+            policy: 'token_bucket'
+            limit: 3
+            rate: { interval: '1 hour', amount: 3 }

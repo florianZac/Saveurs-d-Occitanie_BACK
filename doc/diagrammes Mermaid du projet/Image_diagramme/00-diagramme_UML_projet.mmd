@@ -1,0 +1,53 @@
+erDiagram
+
+    USER {
+        int id PK
+        string email UK
+        string password
+        json roles
+        string firstname
+        string lastname
+        datetime createdAt
+    }
+
+    PRODUCT {
+        int id PK
+        string nom
+        string categorie
+        string libelleCategorie
+        decimal prix
+        string image
+        text description
+        string origine
+        string poids
+        int stock
+        datetime createdAt
+    }
+
+    ORDER {
+        int id PK
+        int user_id FK
+        string numero UK
+        text adresseLivraison
+        decimal sousTotal
+        decimal fraisLivraison
+        decimal total
+        string statut
+        datetime createdAt
+    }
+
+    ORDER_ITEM {
+        int id PK
+        int commande_id FK
+        int product_id FK
+        string nomProduit
+        decimal prixUnitaire
+        int quantite
+        decimal sousTotal
+    }
+
+    %% Relations avec cardinalités
+
+    USER ||--o{ ORDER : "1,n effectue"
+    ORDER ||--o{ ORDER_ITEM : "1,n contient"
+    PRODUCT ||--o{ ORDER_ITEM : "1,n figure dans"

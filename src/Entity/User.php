@@ -31,6 +31,12 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(type: 'string')]
     #[Assert\NotBlank(message: 'Password is required.')]
     #[Assert\Length(min: 8, minMessage: 'Password must be at least {{ limit }} characters long.')]
+    // Regex de complexité : 1 minuscule, 1 majuscule, 1 chiffre, 1 caractère spécial
+    // Cohérent avec la regex utilisée côté front dans Pages/Auth/inscription.html
+    #[Assert\Regex(
+        pattern: '/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*(),.?":{}|<>]).{8,}$/',
+        message: 'Le mot de passe doit contenir au moins une majuscule, une minuscule, un chiffre et un caractère spécial.'
+    )]
     #[Ignore]
     private ?string $password = null;
 

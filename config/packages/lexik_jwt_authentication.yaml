@@ -2,3 +2,17 @@ lexik_jwt_authentication:
     secret_key: '%env(resolve:JWT_SECRET_KEY)%'
     public_key: '%env(resolve:JWT_PUBLIC_KEY)%'
     pass_phrase: '%env(JWT_PASSPHRASE)%'
+    # Durée de vie du token : 1 heure (3600s)
+    # Un token court limite la fenêtre d'exploitation en cas de vol
+    token_ttl: 3600
+    # Le JWT est attendu dans le header Authorization: Bearer xxxxx
+    token_extractors:
+        authorization_header:
+            enabled: true
+            prefix: Bearer
+            name: Authorization
+        # Cookie désactivé pour éviter les confusions (on est full Bearer)
+        cookie:
+            enabled: false
+        query_parameter:
+            enabled: false

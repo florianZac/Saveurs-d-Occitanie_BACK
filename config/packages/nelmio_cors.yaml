@@ -1,10 +1,17 @@
 nelmio_cors:
     defaults:
         origin_regex: true
+        # Origine autorisée depuis la variable d'environnement CORS_ALLOW_ORIGIN
         allow_origin: ['%env(CORS_ALLOW_ORIGIN)%']
-        allow_methods: ['GET', 'OPTIONS', 'POST', 'PUT', 'PATCH', 'DELETE']
-        allow_headers: ['Content-Type', 'Authorization']
-        expose_headers: ['Link']
+        # Seules les méthodes utiles sont autorisées (on retire PATCH inutile)
+        allow_methods: ['GET', 'OPTIONS', 'POST', 'PUT', 'DELETE']
+        allow_headers: ['Content-Type', 'Authorization', 'X-Requested-With']
+        # Headers exposés au client JavaScript
+        expose_headers: ['Link', 'Location']
+        # Cache preflight 1h
         max_age: 3600
+        # allow_credentials=false car on utilise JWT en Authorization Bearer, pas de cookies
+        allow_credentials: false
     paths:
-        '^/': null
+        # CORS actif uniquement sur /api (pas sur /_profiler ou autres)
+        '^/api': null

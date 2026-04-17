@@ -1,6 +1,10 @@
 security:
     password_hashers:
-        Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface: 'auto'
+        # 'auto' utilise argon2id si dispo, sinon bcrypt
+        # Ajout du cost 13 pour bcrypt = ralentit le brute-force offline si la base fuite
+        Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface:
+            algorithm: auto
+            cost: 13
 
     providers:
         app_user_provider:
@@ -22,6 +26,12 @@ security:
                 password_path: password
                 success_handler: lexik_jwt_authentication.handler.authentication_success
                 failure_handler: lexik_jwt_authentication.handler.authentication_failure
+            # Anti brute-force : 5 tentatives max par 15 min par IP
+            # Le service créé par rate_limiter.yaml s'appelle "limiter.login_throttling"
+            # (Symfony ajoute automatiquement le préfixe "limiter.")
+            login_throttling:
+                limiter: limiter.login_throttling
+                max_attempts: 5
 
         api:
             pattern: ^/api
@@ -30,8 +40,11 @@ security:
             jwt: ~
 
     access_control:
-        - { path: ^/api/register, roles: IS_AUTHENTICATED_ANONYMOUSLY }
-        - { path: ^/api/login_check, roles: IS_AUTHENTICATED_ANONYMOUSLY }
+        - { path: ^/api/register, roles: PUBLIC_ACCESS }
+        - { path: ^/api/login_check, roles: PUBLIC_ACCESS }
+        # Les produits sont consultables sans auth (catalogue public)
+        - { path: ^/api/products, roles: PUBLIC_ACCESS, methods: [GET] }
+        # Tout le reste exige un utilisateur authentifié
         - { path: ^/api, roles: ROLE_USER }
 
 when@test:

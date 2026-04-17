@@ -1,0 +1,13 @@
+# =======================================================
+# Fichier : config/routes/lexik_jwt.yaml
+# Définit la route /api/login_check interceptée par le firewall "login".
+# Sans ce fichier, le json_login configuré dans security.yaml ne peut pas
+# fonctionner car la route n'est résolue par aucun controller.
+# Le firewall intercepte la requête, mais Symfony exige que la route existe
+# physiquement (avec methods POST).
+# =======================================================
+
+api_login_check:
+    path: /api/login_check
+    methods: [POST]
+
