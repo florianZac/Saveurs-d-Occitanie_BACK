@@ -1,0 +1,3 @@
+test_api_profile:
+    path: /api/test-profile
+    controller: App\\Controller\\Api\\AuthController::profile
