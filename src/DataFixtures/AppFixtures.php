@@ -17,7 +17,7 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
  *
  * Crée :
  *   - 8 produits du terroir (cohérents avec produits.js du front)
- *   - 2 utilisateurs : 1 client et 1 admin
+ *   - 2 utilisateurs : 1 client et 1 admin (avec adresse de démo)
  */
 class AppFixtures extends Fixture
 {
@@ -28,7 +28,7 @@ class AppFixtures extends Fixture
     public function load(ObjectManager $manager): void
     {
         // -------------------------------------------------------
-        // Création des utilisateurs de démonstration
+        // Création des utilisateurs de démonstration (avec adresse)
         // -------------------------------------------------------
         $client = new User();
         $client->setEmail('client@test.fr');
@@ -36,6 +36,8 @@ class AppFixtures extends Fixture
         $client->setLastname('Martin');
         $client->setPassword($this->passwordHasher->hashPassword($client, 'Client123!'));
         $client->setRoles(['ROLE_USER']);
+        // Adresse de démo pour pré-remplir la page compte
+        $client->setAdresse('15 rue des Lilas, 31000 Toulouse');
         $manager->persist($client);
 
         $admin = new User();
@@ -44,6 +46,7 @@ class AppFixtures extends Fixture
         $admin->setLastname('Dupont');
         $admin->setPassword($this->passwordHasher->hashPassword($admin, 'Admin123!'));
         $admin->setRoles(['ROLE_ADMIN']);
+        $admin->setAdresse('1 place du Capitole, 31000 Toulouse');
         $manager->persist($admin);
 
         // -------------------------------------------------------

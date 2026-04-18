@@ -48,6 +48,16 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[Assert\NotBlank(message: 'Last name is required.')]
     private ?string $lastname = null;
 
+    // Adresse postale (nullable : optionnelle à l'inscription, peut être renseignée
+    // ensuite depuis l'espace compte).
+    // Longueur 255 pour accueillir une adresse complète : "15 rue des Lilas, 31000 Toulouse"
+    #[ORM\Column(type: 'string', length: 255, nullable: true)]
+    #[Assert\Length(
+        max: 255,
+        maxMessage: 'L\'adresse ne peut pas dépasser {{ limit }} caractères.'
+    )]
+    private ?string $adresse = null;
+
     #[ORM\Column(type: 'datetime_immutable')]
     private \DateTimeImmutable $createdAt;
 
@@ -130,6 +140,21 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function setLastname(string $lastname): self
     {
         $this->lastname = $lastname;
+
+        return $this;
+    }
+
+    // Getter et setter du nouveau champ adresse
+    // Nullable dans les deux sens car l'adresse est optionnelle
+    public function getAdresse(): ?string
+    {
+        return $this->adresse;
+    }
+
+    public function setAdresse(?string $adresse): self
+    {
+        // Si vide, on stocke null pour rester cohérent en base
+        $this->adresse = ($adresse !== null && trim($adresse) !== '') ? trim($adresse) : null;
 
         return $this;
     }
