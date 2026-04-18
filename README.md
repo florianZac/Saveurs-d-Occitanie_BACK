@@ -651,5 +651,14 @@ Le compte admin a accès aux opérations CRUD sur `/api/products`.
 - [CNIL RGPD - Durée de conservation des logs](https://www.cnil.fr/fr/securite-tracer-les-acces-et-gerer-les-incidents)
 
 ---
+## Réinitialisation propre de la BDD si érreur suivre cette séquence 
+
+- **1. Supprimer les anciennes migrations**               : Remove-Item migrations\Version*.php
+- **2. Vider la base MySQL**                              : php bin/console doctrine:database:drop --force
+- **3. Ré creer la base MySQL**                           : php bin/console doctrine:database:create
+- **4. Générer une nouvelle migration unique pour MySQL** : php bin/console doctrine:migrations:diff
+- **5. Appliquer la migration**                           : php bin/console doctrine:migrations:migrate --no-interaction
+- **6. Charger les fixtures**                             : php bin/console doctrine:fixtures:load --no-interaction
+
 
 **Projet pédagogique - Avril 2026**

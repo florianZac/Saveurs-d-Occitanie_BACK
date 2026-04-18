@@ -4,15 +4,12 @@ framework:
     session: true
 
     # --- Trusted Proxies ---
-    # En prod, si l'app est derrière un reverse proxy (nginx, Cloudflare, AWS ALB...)
-    # le $_SERVER['REMOTE_ADDR'] contient l'IP du proxy, pas du vrai client.
-    # Sans cette config, le rate limiter compte toutes les requêtes sur l'IP du proxy
-    # et bloque TOUS les utilisateurs derrière ce proxy.
+    # Activé UNIQUEMENT en prod (quand l'app est derrière nginx/Cloudflare/AWS ALB...)
+    # En dev local, pas de proxy = pas besoin de configurer
     #
-    # Variable TRUSTED_PROXIES dans .env.local :
+    # Exemple de valeurs pour TRUSTED_PROXIES en prod :
     #   TRUSTED_PROXIES=127.0.0.1,REMOTE_ADDR    (pour un proxy local)
     #   TRUSTED_PROXIES=10.0.0.0/8               (pour tout un réseau privé)
-    trusted_proxies: '%env(TRUSTED_PROXIES)%'
     trusted_headers: ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-forwarded-port']
 
 when@test:
@@ -23,5 +20,6 @@ when@test:
 
 when@prod:
     framework:
-        # En prod : expose une page d'erreur propre sans stack trace
-        error_controller: App\Controller\ErrorController
+        # En prod uniquement : lire la variable TRUSTED_PROXIES depuis l'env
+        # default:: = valeur par défaut si la variable n'est pas définie
+        trusted_proxies: '%env(default::TRUSTED_PROXIES)%'
