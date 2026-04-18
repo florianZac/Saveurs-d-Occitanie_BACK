@@ -1,15 +1,34 @@
 framework:
     rate_limiter:
-        # Limiter pour les tentatives de connexion sur /api/login_check
-        # Référencé dans security.yaml sous le nom "limiter.login_throttling"
+        # --- Anti brute-force sur /api/login_check ---
+        # 5 tentatives / 15 minutes / IP (sliding window : compte dynamique)
         login_throttling:
             policy: 'sliding_window'
             limit: 5
             interval: '15 minutes'
 
-        # Limiter pour les inscriptions (consommé manuellement dans AuthController)
-        # Référencé dans le controller sous le nom "limiter.register_attempt"
+        # --- Anti brute-force sur /api/register ---
+        # 3 inscriptions maximum par heure / IP
+        # Empêche le spam d'inscriptions automatiques
         register_attempt:
             policy: 'token_bucket'
             limit: 3
             rate: { interval: '1 hour', amount: 3 }
+
+        # --- Anti-DDoS global ---
+        # 120 requêtes max / minute / IP, toutes routes confondues
+        # Se traduit par 2 requêtes/seconde en moyenne : suffisant pour un usage normal,
+        # bloque les scripts automatisés qui tentent un flood
+        # Appliqué par le ApiRateLimiterListener.php
+        global_api:
+            policy: 'sliding_window'
+            limit: 120
+            interval: '1 minute'
+
+        # --- Rate limit des tentatives de checkout ---
+        # 10 commandes max par heure par utilisateur authentifié
+        # Évite qu'un compte compromis ne vide une carte bancaire en masse
+        checkout_attempt:
+            policy: 'sliding_window'
+            limit: 10
+            interval: '1 hour'

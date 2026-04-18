@@ -1,15 +1,27 @@
 # see https://symfony.com/doc/current/reference/configuration/framework.html
 framework:
     secret: '%env(APP_SECRET)%'
-
-    # Note that the session will be started ONLY if you read or write from it.
     session: true
 
-    #esi: true
-    #fragments: true
+    # --- Trusted Proxies ---
+    # En prod, si l'app est derrière un reverse proxy (nginx, Cloudflare, AWS ALB...)
+    # le $_SERVER['REMOTE_ADDR'] contient l'IP du proxy, pas du vrai client.
+    # Sans cette config, le rate limiter compte toutes les requêtes sur l'IP du proxy
+    # et bloque TOUS les utilisateurs derrière ce proxy.
+    #
+    # Variable TRUSTED_PROXIES dans .env.local :
+    #   TRUSTED_PROXIES=127.0.0.1,REMOTE_ADDR    (pour un proxy local)
+    #   TRUSTED_PROXIES=10.0.0.0/8               (pour tout un réseau privé)
+    trusted_proxies: '%env(TRUSTED_PROXIES)%'
+    trusted_headers: ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-forwarded-port']
 
 when@test:
     framework:
         test: true
         session:
             storage_factory_id: session.storage.factory.mock_file
+
+when@prod:
+    framework:
+        # En prod : expose une page d'erreur propre sans stack trace
+        error_controller: App\Controller\ErrorController

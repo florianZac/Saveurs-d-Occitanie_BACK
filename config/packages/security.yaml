@@ -1,7 +1,7 @@
 security:
     password_hashers:
         # 'auto' utilise argon2id si dispo, sinon bcrypt
-        # Ajout du cost 13 pour bcrypt = ralentit le brute-force offline si la base fuite
+        # cost 13 pour bcrypt = lent à brute-forcer en cas de fuite de base
         Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface:
             algorithm: auto
             cost: 13
@@ -27,8 +27,6 @@ security:
                 success_handler: lexik_jwt_authentication.handler.authentication_success
                 failure_handler: lexik_jwt_authentication.handler.authentication_failure
             # Anti brute-force : 5 tentatives max par 15 min par IP
-            # Le service créé par rate_limiter.yaml s'appelle "limiter.login_throttling"
-            # (Symfony ajoute automatiquement le préfixe "limiter.")
             login_throttling:
                 limiter: limiter.login_throttling
                 max_attempts: 5
@@ -40,9 +38,13 @@ security:
             jwt: ~
 
     access_control:
+        # Endpoints publics
         - { path: ^/api/register, roles: PUBLIC_ACCESS }
         - { path: ^/api/login_check, roles: PUBLIC_ACCESS }
-        # Les produits sont consultables sans auth (catalogue public)
+        # Webhook Stripe appelé par les serveurs Stripe : doit être public.
+        # La sécurité est assurée par la vérification de signature HMAC dans le controller.
+        - { path: ^/api/payment/webhook, roles: PUBLIC_ACCESS, methods: [POST] }
+        # Catalogue consultable sans compte
         - { path: ^/api/products, roles: PUBLIC_ACCESS, methods: [GET] }
         # Tout le reste exige un utilisateur authentifié
         - { path: ^/api, roles: ROLE_USER }

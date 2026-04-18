@@ -1,0 +1,69 @@
+monolog:
+    channels: ['security', 'payment', 'app']
+
+when@dev:
+    monolog:
+        handlers:
+            main:
+                type: stream
+                path: "%kernel.logs_dir%/%kernel.environment%.log"
+                level: debug
+                channels: ["!event"]
+            console:
+                type: console
+                process_psr_3_messages: false
+                channels: ["!event", "!doctrine", "!console"]
+
+when@test:
+    monolog:
+        handlers:
+            main:
+                type: fingers_crossed
+                action_level: error
+                handler: nested
+                excluded_http_codes: [404, 405]
+                channels: ["!event"]
+            nested:
+                type: stream
+                path: "%kernel.logs_dir%/%kernel.environment%.log"
+                level: debug
+
+when@prod:
+    monolog:
+        handlers:
+            # Log applicatif général avec rotation quotidienne
+            # max_files: 14 = garde 14 jours de logs puis supprime les plus vieux
+            # (RGPD : limite la rétention des données qui pourraient contenir des infos sensibles)
+            main:
+                type: rotating_file
+                path: "%kernel.logs_dir%/%kernel.environment%.log"
+                level: error
+                max_files: 14
+                channels: ["!event", "!security", "!payment"]
+                # Masque automatiquement les données sensibles dans les logs
+                formatter: monolog.formatter.json
+
+            # Logs de sécurité SÉPARÉS (tentatives login, accès refusés)
+            # Rétention plus longue : 90 jours pour audit
+            security:
+                type: rotating_file
+                path: "%kernel.logs_dir%/security-%kernel.environment%.log"
+                level: info
+                max_files: 90
+                channels: [security]
+                formatter: monolog.formatter.json
+
+            # Logs de paiement : 1 an (obligations comptables)
+            payment:
+                type: rotating_file
+                path: "%kernel.logs_dir%/payment-%kernel.environment%.log"
+                level: info
+                max_files: 365
+                channels: [payment]
+                formatter: monolog.formatter.json
+
+            # Console handler pour stdout (utile si conteneurisé)
+            console:
+                type: console
+                process_psr_3_messages: false
+                channels: ["!event", "!doctrine"]

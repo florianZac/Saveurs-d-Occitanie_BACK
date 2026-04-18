@@ -94,6 +94,13 @@ class Order
     #[Groups(['order:read'])]
     private \DateTimeImmutable $createdAt;
 
+    /**
+     * ID de la session Stripe Checkout, rempli au moment de la création
+     * de la session de paiement. Permet la réconciliation avec les webhooks.
+     */
+    #[ORM\Column(type: 'string', length: 255, nullable: true)]
+    private ?string $stripeSessionId = null;
+
     // Lignes de commande (relation OneToMany vers OrderItem)
     // cascade=persist : les OrderItem sont sauvegardés en même temps que l'Order
     // orphanRemoval=true : un OrderItem retiré de la collection est supprimé en BDD
@@ -231,4 +238,20 @@ class Order
         }
         return $this;
     }
+    public function getStripeSessionId(): ?string
+    {
+        return $this->stripeSessionId;
+    }
+
+    public function setStripeSessionId(?string $stripeSessionId): self
+    {
+        $this->stripeSessionId = $stripeSessionId;
+        return $this;
+    }
+
+
+
+
+
+
 }

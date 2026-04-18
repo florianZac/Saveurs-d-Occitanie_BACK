@@ -298,9 +298,194 @@ L'entité `Order` utilise les expressions de sécurité d'API Platform :
 ```php
 new Get(security: "is_granted('ROLE_USER') and object.getUser() == user")
 ```
-→ un utilisateur ne peut consulter que **ses propres** commandes.
+ un utilisateur ne peut consulter que **ses propres** commandes.
 
 ---
+## Table des attaques couvertes
+
+| # | Attaque | Protection | Fichier(s) |
+|---|---|---|---|
+| 1 | **Injection SQL** | Doctrine ORM (paramètres liés) + Assert\Type | `src/Entity/*.php` |
+| 2 | **XSS (stored)** | InputSanitizer (strip_tags) côté backend | `src/Service/InputSanitizer.php` |
+| 3 | **XSS (reflected/DOM)** | sanitizeString() côté front + CSP | `script/script.js`, `index.html` |
+| 4 | **Vol de session/cookies** | JWT Bearer (pas de cookie session) + TTL 1h | `config/packages/lexik_jwt_authentication.yaml` |
+| 5 | **Paiement frauduleux** | Stripe Checkout + webhook signé HMAC | `src/Controller/Api/PaymentController.php` |
+| 6 | **Brute-force login** | 5 tentatives / 15 min / IP | `config/packages/rate_limiter.yaml` |
+| 7 | **Credential stuffing** | Idem brute-force + logs détection | `src/EventListener/LoginAttemptListener.php` |
+| 8 | **Spam inscription** | 3 tentatives / 1 h / IP | `src/Controller/Api/AuthController.php` |
+| 9 | **CSRF** | API stateless JWT (aucun cookie auto-envoyé) | `config/packages/security.yaml` |
+| 10 | **Clickjacking** | X-Frame-Options DENY + CSP frame-ancestors | `src/EventListener/SecurityHeadersListener.php` |
+| 11 | **MIME sniffing** | X-Content-Type-Options nosniff | Idem |
+| 12 | **Mauvaise config serveur** | Headers OWASP + APP_ENV=prod cache les stacks | `src/EventListener/ApiExceptionListener.php` |
+| 13 | **Upload malveillant** | SecureFileUploader (MIME check, getimagesize) | `src/Service/SecureFileUploader.php` |
+| 14 | **DDoS** | Rate limit global 120/min + Cloudflare recommandé en prod | `src/EventListener/ApiRateLimiterListener.php` |
+| 15 | **Énumération de comptes** | Messages d'erreur génériques sur /register | `src/Controller/Api/AuthController.php` |
+| 16 | **Fuite de données (logs)** | Rotation 14/90/365 jours + format JSON | `config/packages/monolog.yaml` |
+| 17 | **Man-in-the-middle (prod)** | HSTS 1 an | `src/EventListener/SecurityHeadersListener.php` |
+| 18 | **Fuite de données (BDD)** | Bcrypt cost 13 pour mots de passe + email unique indexé | `src/Entity/User.php` |
+
+---
+# SDK Stripe
+composer require stripe/stripe-php:^17.0
+
+# Génération de la migration (pour stripeSessionId)
+php bin/console make:migration
+php bin/console doctrine:migrations:migrate
+
+# Vider le cache
+Remove-Item -Recurse -Force var\cache
+---
+
+---
+
+## 🧪 Tester chaque protection
+
+### 1. Brute-force login (rate limit)
+```powershell
+for ($i=1; $i -le 6; $i++) {
+    curl -X POST http://localhost:8000/api/login_check `
+        -H "Content-Type: application/json" `
+        -d '{\"email\":\"client@test.fr\",\"password\":\"FAUX\"}'
+}
+```
+→ À la 6e tentative : **429 Too Many Requests**
+
+### 2. Brute-force register
+```powershell
+for ($i=1; $i -le 4; $i++) {
+    curl -X POST http://localhost:8000/api/register `
+        -H "Content-Type: application/json" `
+        -d "{\"email\":\"spam$i@t.fr\",\"password\":\"Az1!aaaaa\",\"firstname\":\"X\",\"lastname\":\"Y\"}"
+}
+```
+→ À la 4e : **429**
+
+### 3. DDoS (rate limit global)
+```powershell
+# 130 requêtes rapides sur /api/products
+for ($i=1; $i -le 130; $i++) {
+    curl -s http://localhost:8000/api/products -o $null -w "%{http_code}`n"
+}
+```
+→ Les 120 premières : **200 OK**, puis **429**
+
+### 4. XSS stored (tentative injection)
+```powershell
+# Inscription avec payload XSS dans firstname
+curl -X POST http://localhost:8000/api/register `
+    -H "Content-Type: application/json" `
+    -d '{\"email\":\"xss@t.fr\",\"password\":\"Az1!aaaaa\",\"firstname\":\"<script>alert(1)</script>\",\"lastname\":\"X\"}'
+```
+→ Inscription OK, mais le firstname est stocké SANS les balises script (strip_tags les supprime)
+
+### 5. Complexité mot de passe
+```powershell
+curl -X POST http://localhost:8000/api/register `
+    -H "Content-Type: application/json" `
+    -d '{\"email\":\"weak@t.fr\",\"password\":\"azerty\",\"firstname\":\"X\",\"lastname\":\"Y\"}'
+```
+→ **400** avec message sur la complexité
+
+### 6. Headers de sécurité
+```powershell
+curl -I http://localhost:8000/api/products
+```
+→ Doit contenir :
+- `X-Content-Type-Options: nosniff`
+- `X-Frame-Options: DENY`
+- `Content-Security-Policy: default-src 'none'; ...`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `Permissions-Policy: geolocation=()...`
+- `Cross-Origin-Resource-Policy: same-site`
+
+### 7. Énumération de comptes
+```powershell
+# Email existant
+curl -X POST http://localhost:8000/api/register `
+    -H "Content-Type: application/json" `
+    -d '{\"email\":\"client@test.fr\",\"password\":\"Az1!aaaaa\",\"firstname\":\"X\",\"lastname\":\"Y\"}'
+```
+→ Réponse : "Registration failed. Please verify your information." (générique, ne révèle PAS que l'email existe)
+
+### 8. Webhook Stripe (signature)
+```powershell
+# Appel sans signature valide
+curl -X POST http://localhost:8000/api/payment/webhook `
+    -H "Content-Type: application/json" `
+    -d '{"type":"checkout.session.completed"}'
+```
+→ **400** "Invalid signature" (la requête est rejetée car pas signée par Stripe)
+
+---
+
+## Points d'attention en production
+
+### Avant la mise en prod
+
+1. **Changer `APP_ENV=prod`** dans `.env.local`
+2. **Clés Stripe LIVE** (pas de test) dans `.env.local` — et ne JAMAIS commit
+3. **HTTPS obligatoire** (Let's Encrypt gratuit avec Certbot)
+4. **Reverse proxy** (nginx/Cloudflare) → configurer `TRUSTED_PROXIES` dans `.env.local`
+5. **Base de données** : mot de passe fort, pas d'accès distant, sauvegarde quotidienne
+6. **APP_SECRET** : générer avec `openssl rand -hex 32` et mettre dans `.env.local`
+7. **Permissions fichier** : `var/` writable par www-data, le reste read-only
+8. **Désactiver l'accès à `/_profiler`** et `/_wdt` (déjà fait via APP_ENV=prod)
+
+### Cloudflare recommandé en prod (anti-DDoS)
+
+Symfony rate limiter protège de ~120 req/min/IP, mais face à un vrai DDoS distribué (milliers d'IP), il faut une couche en amont :
+- **Cloudflare** (gratuit en plan basique) → filtre 80-90% des bots
+- **Rate limiting Cloudflare** configurable par endpoint
+- **Protection L7** (HTTP flood) active automatiquement
+
+### Variables `.env.local` critiques
+
+```env
+APP_ENV=prod
+APP_SECRET=<long-string-random-hex>
+DATABASE_URL=mysql://user:STRONG_PASSWORD@prod-db:3306/dbname?charset=utf8mb4
+CORS_ALLOW_ORIGIN=^https://(www\.)?saveurs-occitanie\.fr$
+FRONT_URL=https://saveurs-occitanie.fr
+STRIPE_SECRET_KEY=sk_live_XXXXX
+STRIPE_PUBLIC_KEY=pk_live_XXXXX
+STRIPE_WEBHOOK_SECRET=whsec_XXXXX
+TRUSTED_PROXIES=127.0.0.1,REMOTE_ADDR
+JWT_PASSPHRASE=<passphrase-des-clés-RSA>
+```
+
+### Sauvegarde base de données
+
+```bash
+# Script cron quotidien à 3h du matin, rétention 30 jours
+mysqldump -u user -p dbname | gzip > /backup/db-$(date +%Y%m%d).sql.gz
+find /backup -name "db-*.sql.gz" -mtime +30 -delete
+```
+---
+
+Cette commande ajoute `stripe/stripe-php` aux dépendances dans `composer.json`.
+
+## Configuration CSRF pour le webhook Stripe
+
+Le webhook `/api/payment/webhook` est appelé par les serveurs Stripe (pas par le navigateur).
+Il ne doit PAS être protégé par le firewall JWT. Pour ça, on ajoute une règle dans `security.yaml`
+(déjà présente dans ma version livrée de `security.yaml`).
+
+## Test du webhook en local avec Stripe CLI
+
+```powershell
+# Installer Stripe CLI : https://stripe.com/docs/stripe-cli
+stripe login
+stripe listen --forward-to localhost:8000/api/payment/webhook
+```
+
+La commande affiche un secret `whsec_...` à copier dans `.env.local` (STRIPE_WEBHOOK_SECRET).
+
+Puis dans un autre terminal, déclencher un test :
+```powershell
+stripe trigger checkout.session.completed
+```
+
+
 
 ## Modèle de données
 
@@ -456,6 +641,14 @@ Le compte admin a accès aux opérations CRUD sur `/api/products`.
 - Documentation Symfony : https://symfony.com/doc
 - Documentation API Platform : https://api-platform.com/docs/symfony
 - Documentation Lexik JWT : https://github.com/lexik/LexikJWTAuthenticationBundle
+
+## Références
+
+- [OWASP Top 10 2021](https://owasp.org/Top10/)
+- [OWASP Secure Headers](https://owasp.org/www-project-secure-headers/)
+- [Symfony Security Best Practices](https://symfony.com/doc/current/security.html)
+- [Stripe Webhook Signature](https://stripe.com/docs/webhooks/signatures)
+- [CNIL RGPD - Durée de conservation des logs](https://www.cnil.fr/fr/securite-tracer-les-acces-et-gerer-les-incidents)
 
 ---
 
