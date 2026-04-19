@@ -10,7 +10,13 @@ services:
     App\:
         resource: '../src/'
 
-    # Injection manuelle de APP_ENV dans ApiExceptionListener
+    # Injection de APP_ENV dans ApiExceptionListener pour masquer les stacktraces en prod
     App\EventListener\ApiExceptionListener:
         arguments:
             $appEnv: '%kernel.environment%'
+
+    # LoginRateLimiter : wrapper autour du RateLimiterFactory login_throttling
+    # Nécessaire car Symfony 8 exige un RequestRateLimiterInterface dans login_throttling
+    App\Security\LoginRateLimiter:
+        arguments:
+            $loginLimiter: '@limiter.login_throttling'

@@ -1,7 +1,46 @@
 api_platform:
-    title: Hello API Platform
-    version: 1.0.0
+    title: 'Saveurs d''Occitanie - API'
+    description: |
+        API REST du projet Saveurs d'Occitanie - boutique de produits du terroir occitan.
+
+        **Authentification** : JWT (Bearer token)
+
+        1. Appeler `POST /api/login_check` avec email + password pour obtenir un token
+        2. Cliquer sur "Authorize" 🔒 en haut à droite
+        3. Coller le token (Swagger ajoute "Bearer" tout seul)
+        4. Tester les endpoints protégés
+
+        **Comptes de démo** :
+        - Client : `client@test.fr` / `Client123!`
+        - Admin  : `admin@test.fr`  / `Admin123!`
+    version: '1.0.0'
+
     defaults:
         stateless: true
+
+        formats:
+            jsonld: ['application/ld+json']
+            json: ['application/json']
+            html: ['text/html']
+
+        input_formats:
+            json: ['application/json']
+            jsonld: ['application/ld+json']
+
+        output_formats:
+            json: ['application/json']
+            jsonld: ['application/ld+json']
+
         cache_headers:
             vary: ['Content-Type', 'Authorization', 'Origin']
+    # Swagger UI activé avec schéma d'auth JWT
+    swagger:
+        api_keys:
+            JWT:
+                name: Authorization
+                type: header
+
+    # Configuration OpenAPI pour afficher le bouton "Authorize"
+    openapi:
+        contact:
+            name: 'AIZAC Florian'

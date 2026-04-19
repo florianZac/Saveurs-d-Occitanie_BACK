@@ -1,7 +1,5 @@
 security:
     password_hashers:
-        # 'auto' utilise argon2id si dispo, sinon bcrypt
-        # cost 13 pour bcrypt = lent à brute-forcer en cas de fuite de base
         Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface:
             algorithm: auto
             cost: 13
@@ -26,10 +24,10 @@ security:
                 password_path: password
                 success_handler: lexik_jwt_authentication.handler.authentication_success
                 failure_handler: lexik_jwt_authentication.handler.authentication_failure
-            # Anti brute-force : 5 tentatives max par 15 min par IP
+            # Anti brute-force : utilise App\Security\LoginRateLimiter
+            # qui implémente RequestRateLimiterInterface (requis par Symfony 8)
             login_throttling:
-                limiter: limiter.login_throttling
-                max_attempts: 5
+                limiter: App\Security\LoginRateLimiter
 
         api:
             pattern: ^/api
@@ -38,15 +36,19 @@ security:
             jwt: ~
 
     access_control:
+        # Documentation API publique
+        - { path: ^/api/docs, roles: PUBLIC_ACCESS }
+        - { path: ^/api$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/index, roles: PUBLIC_ACCESS }
+        - { path: ^/api/contexts, roles: PUBLIC_ACCESS }
+        - { path: ^/api/\.well-known, roles: PUBLIC_ACCESS }
+
         # Endpoints publics
         - { path: ^/api/register, roles: PUBLIC_ACCESS }
         - { path: ^/api/login_check, roles: PUBLIC_ACCESS }
-        # Webhook Stripe appelé par les serveurs Stripe : doit être public.
-        # La sécurité est assurée par la vérification de signature HMAC dans le controller.
         - { path: ^/api/payment/webhook, roles: PUBLIC_ACCESS, methods: [POST] }
-        # Catalogue consultable sans compte
         - { path: ^/api/products, roles: PUBLIC_ACCESS, methods: [GET] }
-        # Tout le reste exige un utilisateur authentifié
         - { path: ^/api, roles: ROLE_USER }
 
 when@test:

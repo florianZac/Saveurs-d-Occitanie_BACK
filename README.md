@@ -660,5 +660,6 @@ Le compte admin a accès aux opérations CRUD sur `/api/products`.
 - **5. Appliquer la migration**                           : php bin/console doctrine:migrations:migrate --no-interaction
 - **6. Charger les fixtures**                             : php bin/console doctrine:fixtures:load --no-interaction
 
+- **Vérifier son environnement**   : php bin/console about
 
 **Projet pédagogique - Avril 2026**

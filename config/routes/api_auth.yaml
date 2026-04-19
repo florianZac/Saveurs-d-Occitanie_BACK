@@ -1,3 +1,0 @@
-api_auth:
-    resource: '../../src/Controller/Api/AuthController.php'
-    type: attribute

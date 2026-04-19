@@ -28,48 +28,71 @@ class SecurityHeadersListener
             return;
         }
 
+        $request = $event->getRequest();
         $response = $event->getResponse();
         $headers = $response->headers;
+        $path = $request->getPathInfo();
 
         // --- Anti-MIME sniffing ---
-        // Empêche le navigateur de "deviner" le type MIME et d'exécuter
-        // du JS déguisé en image par exemple
         $headers->set('X-Content-Type-Options', 'nosniff');
 
         // --- Anti-clickjacking ---
-        // Interdit TOUT embedding du site en iframe, même depuis le même domaine
         $headers->set('X-Frame-Options', 'DENY');
 
         // --- Limitation du Referer ---
-        // En cross-origin, on envoie juste l'origine (pas l'URL complète avec paramètres)
         $headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
 
         // --- Permissions-Policy ---
-        // Désactive les APIs navigateur qui ne servent pas à l'API JSON
         $headers->set(
             'Permissions-Policy',
             'geolocation=(), microphone=(), camera=(), payment=(), usb=(), magnetometer=(), gyroscope=()'
         );
 
-        // --- HSTS : force HTTPS en production ---
-        // max-age = 1 an, includeSubDomains, preload pour HSTS preload list
+        // --- HSTS : force HTTPS en production uniquement ---
         if (($_ENV['APP_ENV'] ?? 'dev') === 'prod') {
             $headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
         }
 
-        // --- CSP sur l'API ---
-        // default-src 'none' : tout est bloqué sauf ce qu'on autorise explicitement
-        // frame-ancestors 'none' : équivalent moderne et plus strict de X-Frame-Options
-        // NOTE : connect-src 'self' permet au front de faire des appels AJAX vers l'API
-        //        si le front est servi depuis le même domaine (sinon utiliser une CSP front).
-        $headers->set(
-            'Content-Security-Policy',
-            "default-src 'none'; frame-ancestors 'none'; base-uri 'none';"
-        );
+        // --- CSP : adaptative selon la route ---
+        // Sur /api/docs et / (accueil) : CSP permissive pour que Swagger UI / ReDoc chargent
+        //   leurs assets (CSS, JS, polices, images)
+        // Sur le reste (endpoints JSON) : CSP stricte default-src 'none'
+        if ($this->isDocumentationRoute($path)) {
+            // CSP permissive pour l'UI de la doc (Swagger, ReDoc, GraphiQL)
+            $headers->set(
+                'Content-Security-Policy',
+                "default-src 'self'; " .
+                "img-src 'self' data: https:; " .
+                "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com; " .
+                "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; " .
+                "font-src 'self' data: https://fonts.gstatic.com; " .
+                "connect-src 'self';"
+            );
+        } else {
+            // CSP ultra-stricte pour les endpoints JSON de l'API
+            $headers->set(
+                'Content-Security-Policy',
+                "default-src 'none'; frame-ancestors 'none'; base-uri 'none';"
+            );
+        }
 
         // --- Cross-Origin-Resource-Policy ---
-        // Empêche les attaques de type Spectre en interdisant aux autres origines
-        // d'embed la réponse de l'API
+        // Empêche les attaques Spectre en interdisant l'embed cross-origin
         $headers->set('Cross-Origin-Resource-Policy', 'same-site');
+    }
+
+    /**
+     * Détermine si la route concerne la documentation API (Swagger, ReDoc, GraphiQL...)
+     * qui a besoin d'une CSP permissive pour charger ses assets visuels.
+     */
+    private function isDocumentationRoute(string $path): bool
+    {
+        // Racine (page d'accueil Symfony) + endpoints de doc API Platform
+        return $path === '/'
+            || $path === '/api'
+            || $path === '/api/'
+            || str_starts_with($path, '/api/docs')
+            || str_starts_with($path, '/api/graphql')
+            || str_starts_with($path, '/api/contexts');
     }
 }

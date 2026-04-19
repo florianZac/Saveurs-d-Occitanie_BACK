@@ -8,8 +8,11 @@
 #   bin/console debug:router
 
 controllers:
-    resource: routing.controllers
+    resource: ../src/Controller/
+    type: attribute
 
 api_controllers:
-    resource: '../src/Controller/'
+    resource:
+        path: ../src/Controller/
+        namespace: App\Controller
     type: attribute
