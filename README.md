@@ -662,4 +662,11 @@ Le compte admin a accès aux opérations CRUD sur `/api/products`.
 
 - **Vérifier son environnement**   : php bin/console about
 
+
+## création d'un docker
+
+1. **docker compose down**
+2. **docker compose up --build**
+
+
 **Projet pédagogique - Avril 2026**
